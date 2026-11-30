@@ -1,0 +1,14 @@
+- uses: gradle/actions/setup-gradle@v4
+  with:
+    gradle-version: "8.9"
+
+- name: Download Xray Android core
+  run: |
+    mkdir -p app/libs
+    curl --fail --location --retry 3 \
+      "https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar" \
+      --output app/libs/libv2ray.aar
+    test -s app/libs/libv2ray.aar
+
+- name: Build APK
+  run: gradle assembleDebug --stacktrace
