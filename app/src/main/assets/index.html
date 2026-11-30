@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#08130f">
+  <title>KleverVPN — Web Client</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23050806'/%3E%3Cpath d='M50 10L82 28v34L50 90 18 62V28z' fill='none' stroke='%2300ff88' stroke-width='4'/%3E%3Cpath d='M40 32v36M40 50l22-18M40 50l24 18' stroke='%23ffffff' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink:#08130f; --sheet:#0f1d18; --raise:#16281f; --line:#244035;
+      --mint:#34f5a0; --bone:#e8f2ec; --muted:#86a095; --amber:#f0a35e;
+      --danger:#ff7a6b; --info:#6fc3ff;
+      --font:'Manrope',system-ui,sans-serif; --font-display:'Unbounded','Manrope',sans-serif;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+    html, body { height:100%; overflow:hidden; }
+    body {
+      background:var(--ink) radial-gradient(60% 50% at 50% 38%, rgba(52,245,160,.10), transparent 70%);
+      color:var(--bone); font-family:var(--font);
+      display:flex; align-items:center; justify-content:center;
+    }
+    :focus-visible { outline:2px solid var(--mint); outline-offset:2px; }
+    .stage { display:flex; align-items:center; justify-content:center; width:100%; height:100%; }
+    .phone {
+      width:100%; max-width:400px; height:min(840px,96dvh); display:flex; flex-direction:column;
+      background:linear-gradient(180deg,#0b1812,var(--ink)); border:1px solid var(--line);
+      border-radius:36px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.6);
+    }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:calc(env(safe-area-inset-top,0px) + 20px) 20px 0; }
+    .brand { display:flex; align-items:center; gap:10px; min-width:0; }
+    .app-logo { width:34px; height:34px; flex-shrink:0; }
+    .app-logo svg { width:100%; height:100%; display:block; }
+    h1 { font-family:var(--font-display); font-size:1.02rem; font-weight:600; letter-spacing:.2px; }
+
+    .neon-clock { display:none; align-items:center; gap:8px; padding:7px 13px; border-radius:999px; background:var(--raise); border:1px solid var(--line); transition:border-color .3s; }
+    .neon-clock.show { display:inline-flex; }
+    .clock-dot { width:6px; height:6px; border-radius:50%; background:var(--muted); transition:background .3s; }
+    .clock-label { font-size:.7rem; font-weight:600; color:var(--muted); }
+    .clock-time { font-family:var(--font-display); font-size:.82rem; font-weight:500; font-variant-numeric:tabular-nums; }
+    .clock-time .colon { color:var(--muted); }
+    .neon-clock.connected { border-color:rgba(52,245,160,.5); }
+    .neon-clock.connected .clock-dot { background:var(--mint); }
+    .neon-clock.connected .clock-time { color:var(--mint); }
+
+    .main-screen { flex:1 0 auto; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; padding:12px 20px 10px; }
+    .dial { position:relative; width:min(230px,60vw); aspect-ratio:1; }
+    .dial-hex { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+    .hex-fill { fill:rgba(52,245,160,0); transition:fill .5s; }
+    .hex-edge { fill:none; stroke:var(--line); stroke-width:1.2; stroke-linejoin:round; transition:stroke .4s; }
+    .hex-inner { fill:var(--sheet); stroke:var(--line); stroke-width:.6; stroke-linejoin:round; }
+    .hex-run { transform:rotate(-90deg); transform-origin:50px 50px; fill:none; stroke:var(--mint); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:0 100; opacity:0; transition:opacity .4s; filter:drop-shadow(0 0 3px rgba(52,245,160,.8)); }
+    .dial.active .hex-fill { fill:rgba(52,245,160,.10); }
+    .dial.active .hex-edge { stroke:rgba(52,245,160,.4); }
+    .dial.active .hex-run { opacity:1; stroke-dasharray:22 78; animation:run 3.2s linear infinite; }
+    @keyframes run { to { stroke-dashoffset:-100; } }
+    .power-btn { position:absolute; inset:0; background:none; border:0; border-radius:50%; color:var(--muted); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; cursor:pointer; transition:color .3s; }
+    .power-btn svg { width:58px; height:58px; transition:transform .2s, filter .3s; }
+    .power-btn span { font-weight:700; font-size:.92rem; }
+    .power-btn:hover { color:var(--bone); }
+    .power-btn:active svg { transform:scale(.92); }
+    .dial.active .power-btn { color:var(--mint); }
+    .dial.active .power-btn svg { filter:drop-shadow(0 0 8px rgba(52,245,160,.7)); }
+
+    .status-text { margin-top:22px; font-family:var(--font-display); font-size:1.05rem; font-weight:600; display:flex; align-items:center; gap:9px; color:var(--amber); transition:color .3s; }
+    .status-text::before { content:''; width:8px; height:8px; border-radius:50%; background:currentColor; }
+    .status-text.connected { color:var(--mint); }
+    .current-key { margin-top:8px; font-size:.82rem; color:var(--muted); max-width:85%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-height:1.2em; text-align:center; }
+    .current-key b { color:var(--bone); font-weight:600; }
+
+    .telegram-section { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:0 20px 12px; }
+    .tg-btn { display:flex; align-items:center; justify-content:center; gap:7px; padding:8px 10px; background:var(--raise); border:1px solid var(--line); border-radius:12px; color:var(--bone); text-decoration:none; font-weight:700; font-size:.72rem; transition:border-color .2s, background .2s; }
+    .tg-btn svg { width:15px; height:15px; flex-shrink:0; fill:var(--mint); }
+    .tg-btn:hover, .tg-btn:active { border-color:rgba(52,245,160,.55); background:#1a2f25; }
+
+    .keys-section { background:var(--sheet); border-top:1px solid var(--line); border-radius:28px 28px 0 0; padding:18px 20px calc(18px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; min-height:0; }
+    .keys-section h3 { font-size:1rem; font-weight:700; }
+    .keys-section h3 small { display:block; margin-top:3px; font-size:.74rem; font-weight:500; color:var(--muted); }
+    .input-group { flex-shrink:0; display:flex; gap:8px; margin:0 0 12px; }
+    .input-group input { flex:1; min-width:0; background:var(--ink); border:1px solid var(--line); padding:13px 14px; border-radius:14px; color:var(--bone); font-family:var(--font); font-size:.88rem; outline:none; transition:border-color .2s, box-shadow .2s; }
+    .input-group input::placeholder { color:#5d7569; }
+    .input-group input:focus { border-color:var(--mint); box-shadow:0 0 0 3px rgba(52,245,160,.15); }
+    .add-btn { width:50px; flex-shrink:0; border:0; border-radius:14px; background:var(--mint); color:#05261a; font-size:1.7rem; font-weight:600; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; transition:filter .2s, transform .15s; }
+    .add-btn:hover { filter:brightness(1.08); }
+    .add-btn:active { transform:scale(.95); }
+    .add-btn:disabled { cursor:wait; }
+    .btn-spinner { width:22px; height:22px; border-radius:50%; border:3px solid rgba(5,38,26,.25); border-top-color:#05261a; animation:spin .8s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    .key-list { list-style:none; flex:0 1 300px; min-height:56px; overflow-y:auto; align-content:flex-start; display:flex; flex-direction:column; gap:6px; padding-right:4px; -webkit-overflow-scrolling:touch; }
+    .key-list::-webkit-scrollbar { width:4px; }
+    .key-list::-webkit-scrollbar-thumb { background:var(--line); border-radius:10px; }
+    .key-list li { flex-shrink:0; display:flex; align-items:center; gap:12px; padding:9px 8px 9px 12px; background:var(--raise); border:1px solid transparent; border-radius:12px; font-size:.84rem; cursor:pointer; transition:border-color .2s, background .2s; }
+    .key-list li:hover { border-color:var(--line); }
+    .key-list li.active-key { border-color:rgba(52,245,160,.5); background:rgba(52,245,160,.07); }
+    .key-list li.empty { justify-content:center; padding:18px; background:none; border:1px dashed var(--line); color:var(--muted); font-size:.8rem; text-align:center; cursor:default; }
+    .key-radio { width:16px; height:16px; border-radius:50%; border:2px solid #3d5a4d; flex-shrink:0; position:relative; transition:border-color .2s; }
+    .key-list li.active-key .key-radio { border-color:var(--mint); }
+    .key-list li.active-key .key-radio::after { content:''; position:absolute; inset:2px; border-radius:50%; background:var(--mint); }
+    .key-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; }
+    .key-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:600; }
+    .key-group { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.7rem; color:var(--muted); }
+    .key-actions button { background:none; border:0; border-radius:8px; width:34px; height:34px; cursor:pointer; font-size:.9rem; color:var(--muted); transition:color .2s, background .2s; }
+    .key-actions button.delete:hover { color:var(--danger); background:rgba(255,122,107,.1); }
+
+    #loading-overlay { position:fixed; inset:0; z-index:9998; background:rgba(5,12,9,.9); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); display:none; align-items:center; justify-content:center; padding:20px; animation:fadeIn .25s ease; }
+    #loading-overlay.show { display:flex; }
+    @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+    .loader-box { display:flex; flex-direction:column; align-items:center; width:100%; max-width:330px; padding:32px 26px 28px; background:var(--sheet); border:1px solid var(--line); border-radius:24px; box-shadow:0 30px 80px rgba(0,0,0,.6); }
+    .loader-circle { position:relative; width:116px; height:116px; margin-bottom:24px; display:flex; align-items:center; justify-content:center; }
+    .loader-circle::before { content:''; position:absolute; inset:0; border-radius:50%; padding:3px; background:conic-gradient(from 0deg, transparent 0%, transparent 35%, var(--mint) 100%); -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; animation:spin 1.4s linear infinite; }
+    .loader-halo { position:absolute; inset:14px; border-radius:50%; background:radial-gradient(circle, rgba(52,245,160,.2), transparent 70%); }
+    .loader-logo { position:relative; width:60px; height:60px; }
+    .loader-title { font-family:var(--font-display); font-size:.98rem; font-weight:600; margin-bottom:6px; text-align:center; }
+    .loader-subtitle { font-size:.8rem; color:var(--muted); margin-bottom:20px; text-align:center; min-height:18px; }
+    .loader-subtitle .dots { color:var(--mint); font-weight:800; }
+    .loader-subtitle .dots span { display:inline-block; animation:dotBounce 1.4s ease-in-out infinite; }
+    .loader-subtitle .dots span:nth-child(2) { animation-delay:.2s; }
+    .loader-subtitle .dots span:nth-child(3) { animation-delay:.4s; }
+    @keyframes dotBounce { 0%,80%,100% { transform:translateY(0); opacity:.4; } 40% { transform:translateY(-4px); opacity:1; } }
+    .loader-progress-wrap { width:100%; height:6px; background:var(--ink); border-radius:999px; overflow:hidden; margin-bottom:10px; }
+    .loader-progress { height:100%; width:0; background:var(--mint); border-radius:999px; transition:width .4s ease; }
+    .loader-percent { font-size:.78rem; color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums; }
+    .loader-steps { display:flex; gap:6px; margin-top:16px; }
+    .step-dot { width:6px; height:6px; border-radius:50%; background:var(--line); transition:.3s; }
+    .step-dot.active { background:var(--mint); transform:scale(1.4); }
+    .step-dot.done { background:rgba(52,245,160,.5); }
+
+    #toast-container { position:fixed; top:calc(env(safe-area-inset-top,0px) + 14px); left:50%; transform:translateX(-50%); z-index:9999; display:flex; flex-direction:column; gap:8px; pointer-events:none; width:calc(100% - 32px); max-width:380px; }
+    .toast { display:flex; align-items:center; gap:10px; padding:12px 14px; background:var(--raise); border:1px solid var(--line); border-left:3px solid var(--mint); border-radius:12px; font-size:.82rem; font-weight:600; line-height:1.35; box-shadow:0 12px 32px rgba(0,0,0,.5); animation:toastIn .3s ease; pointer-events:auto; word-break:break-word; }
+    .toast.error { border-left-color:var(--danger); }
+    .toast.info { border-left-color:var(--info); }
+    .toast .icon { width:20px; height:20px; flex-shrink:0; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--mint); color:#05261a; font-size:.72rem; font-weight:800; }
+    .toast.error .icon { background:var(--danger); }
+    .toast.info .icon { background:var(--info); }
+    @keyframes toastIn { from { opacity:0; transform:translateY(-12px); } to { opacity:1; transform:none; } }
+    .toast.hiding { animation:toastOut .3s ease forwards; }
+    @keyframes toastOut { to { opacity:0; transform:translateY(-12px); } }
+
+    #modal-overlay { position:fixed; inset:0; background:rgba(3,8,6,.8); backdrop-filter:blur(6px); z-index:10000; display:none; align-items:center; justify-content:center; padding:20px; animation:fadeIn .2s ease; }
+    #modal-overlay.show { display:flex; }
+    .modal-box { width:100%; max-width:380px; padding:24px 20px 20px; background:var(--sheet); border:1px solid var(--line); border-radius:22px; box-shadow:0 30px 80px rgba(0,0,0,.7); animation:toastIn .25s ease; }
+    .modal-box h3 { font-family:var(--font-display); font-size:.98rem; font-weight:600; margin-bottom:10px; }
+    .modal-box p { color:#b4c6bc; font-size:.84rem; line-height:1.55; margin-bottom:18px; }
+    .modal-box p b { color:var(--bone); }
+    .modal-actions { display:flex; flex-direction:column; gap:8px; }
+    .modal-btn { padding:13px; border-radius:12px; border:0; cursor:pointer; font-family:var(--font); font-weight:700; font-size:.86rem; text-decoration:none; text-align:center; transition:filter .2s; }
+    .modal-btn.primary { background:var(--mint); color:#05261a; }
+    .modal-btn.primary:hover { filter:brightness(1.08); }
+    .modal-btn.secondary { background:var(--raise); color:var(--bone); border:1px solid var(--line); }
+    .modal-btn.secondary:hover { background:#1a2f25; }
+
+    .auto-row { flex-shrink:0; display:flex; align-items:center; gap:10px; margin-top:10px; font-size:.84rem; font-weight:600; cursor:pointer; user-select:none; }
+    .auto-row input { appearance:none; -webkit-appearance:none; width:22px; height:22px; flex-shrink:0; border-radius:7px; border:1.5px solid var(--line); background:var(--ink); display:grid; place-content:center; cursor:pointer; transition:background .2s, border-color .2s; }
+    .auto-row input::after { content:''; width:10px; height:5px; border-left:2.5px solid #05261a; border-bottom:2.5px solid #05261a; transform:rotate(-45deg) translate(1px,-1px); opacity:0; transition:opacity .15s; }
+    .auto-row input:checked { background:var(--mint); border-color:var(--mint); }
+    .auto-row input:checked::after { opacity:1; }
+    @media (max-width:600px) {
+      .phone { max-width:none; height:100dvh; border:0; border-radius:0; box-shadow:none; }
+    }
+    @media (max-height:700px) { .dial { width:min(185px,50vw); } .status-text { margin-top:14px; } }
+    @media (prefers-reduced-motion:reduce) { *, *::before, *::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
+  </style>
+</head>
+<body>
+
+<div id="toast-container"></div>
+
+<div id="loading-overlay">
+  <div class="loader-box">
+    <div class="loader-circle">
+      <div class="loader-halo"></div>
+      <svg class="loader-logo" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M50 10L83 28v34L50 90 17 62V28L50 10z" fill="rgba(0,255,136,0.1)" stroke="#00ff88" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M40 32v36M40 50l22-18M40 50l24 18" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div class="loader-title">Загрузка подписки</div>
+    <div class="loader-subtitle" id="loaderSubtitle">
+      Подключение<span class="dots"><span>.</span><span>.</span><span>.</span></span>
+    </div>
+    <div class="loader-progress-wrap">
+      <div class="loader-progress" id="loaderProgress"></div>
+    </div>
+    <div class="loader-percent" id="loaderPercent">0%</div>
+    <div class="loader-steps">
+      <div class="step-dot active" id="step1"></div>
+      <div class="step-dot" id="step2"></div>
+      <div class="step-dot" id="step3"></div>
+      <div class="step-dot" id="step4"></div>
+    </div>
+  </div>
+</div>
+
+<div id="modal-overlay">
+  <div class="modal-box">
+    <h3 id="modal-title">Не удалось загрузить подписку</h3>
+    <p id="modal-text">Все CORS-прокси не ответили.</p>
+    <div class="modal-actions">
+      <a id="modal-open-url" href="#" target="_blank" rel="noopener" class="modal-btn primary">Открыть URL в новой вкладке</a>
+      <button id="modal-close" class="modal-btn secondary">Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<div class="stage">
+  <div class="phone">
+    <header class="header">
+      <div class="brand">
+        <div class="app-logo">
+          <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M50 10L83 28v34L50 90 17 62V28L50 10z" fill="rgba(52,245,160,0.10)" stroke="#34f5a0" stroke-width="4" stroke-linejoin="round"/>
+            <path d="M40 32v36M40 50l22-18M40 50l24 18" stroke="#e8f2ec" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <h1>KleverVPN</h1>
+      </div>
+      <div class="neon-clock" id="neonClock">
+        <span class="clock-dot"></span>
+        <span class="clock-label" id="clockLabel">Время</span>
+        <span class="clock-time" id="clockTime">00<span class="colon">:</span>00<span class="colon">:</span>00</span>
+      </div>
+    </header>
+
+    <main class="main-screen">
+      <div class="dial" id="powerBtnWrapper">
+        <svg class="dial-hex" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="hex-fill" cx="50" cy="50" r="47"/>
+          <circle class="hex-edge" cx="50" cy="50" r="47"/>
+          <circle class="hex-inner" cx="50" cy="50" r="40"/>
+          <circle class="hex-run" cx="50" cy="50" r="47" pathLength="100"/>
+        </svg>
+        <button class="power-btn" id="powerBtn" aria-label="Подключить или отключить VPN">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path><line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+          <span>Подключить</span>
+        </button>
+      </div>
+      <div class="status-text" id="statusText" role="status">Не подключено</div>
+      <div class="current-key" id="currentKey"></div>
+    </main>
+
+
+    <div class="telegram-section">
+      <a href="https://t.me/KLleverVPN_Bot" target="_blank" rel="noopener" class="tg-btn">
+        <svg viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+        <span>Получить прокси</span>
+      </a>
+      <a href="https://t.me/KleverVpn0" target="_blank" rel="noopener" class="tg-btn">
+        <svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-2 12H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z"/></svg>
+        <span>Телеграм-канал</span>
+      </a>
+    </div>
+
+    <section class="keys-section">
+      <div class="input-group">
+        <input type="text" id="keyInput" placeholder="vless://… или https://sub…" autocomplete="off" spellcheck="false" aria-label="Ключ или ссылка на подписку">
+        <button class="add-btn" id="addKeyBtn" title="Добавить" aria-label="Добавить ключ">
+          <span class="plus">+</span>
+        </button>
+      </div>
+      <ul class="key-list" id="keyList"></ul>
+      <label class="auto-row"><input type="checkbox" id="autoToggle"><span>Авто — самый быстрый сервер</span></label>
+    </section>
+  </div>
+</div>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const powerBtn = document.getElementById('powerBtn');
+    const powerBtnWrapper = document.getElementById('powerBtnWrapper');
+    const statusText = document.getElementById('statusText');
+    const keyInput = document.getElementById('keyInput');
+    const addKeyBtn = document.getElementById('addKeyBtn');
+    const keyList = document.getElementById('keyList');
+    const toastContainer = document.getElementById('toast-container');
+    const modalOverlay = document.getElementById('modal-overlay');
+    const modalTitle = document.getElementById('modal-title');
+    const modalText = document.getElementById('modal-text');
+    const modalOpenUrl = document.getElementById('modal-open-url');
+    const modalClose = document.getElementById('modal-close');
+    const neonClock = document.getElementById('neonClock');
+    const clockTime = document.getElementById('clockTime');
+    const clockLabel = document.getElementById('clockLabel');
+
+    const loadingOverlay = document.getElementById('loading-overlay');
+    const loaderProgress = document.getElementById('loaderProgress');
+    const loaderPercent = document.getElementById('loaderPercent');
+    const loaderSubtitle = document.getElementById('loaderSubtitle');
+    const step1 = document.getElementById('step1');
+    const step2 = document.getElementById('step2');
+    const step3 = document.getElementById('step3');
+    const step4 = document.getElementById('step4');
+
+    let isConnected = false;
+    let keys = [];
+    let activeKeyIndex = 0;
+    let connectionStartTime = null;
+    let clockInterval = null;
+    let loaderInterval = null;
+
+    // ===== APK BRIDGE (опционально) =====
+    // Если приложение имеет JavaScriptInterface с именем "Android" или "NativeBridge",
+    // можно вызывать нативные методы (VPN-туннель, открытие ссылок и т.д.)
+    const Native = window.Android || window.NativeBridge || null;
+    function nativeOpenUrl(url) {
+      try {
+        if (Native && typeof Native.openUrl === 'function') { Native.openUrl(url); return true; }
+        if (Native && typeof Native.openExternal === 'function') { Native.openExternal(url); return true; }
+      } catch (e) { console.warn('[VPN] Native openUrl fail', e); }
+      return false;
+    }
+    function nativeConnect(key) {
+      try {
+        if (Native && typeof Native.connect === 'function') { Native.connect(key); return true; }
+      } catch (e) { console.warn('[VPN] Native connect fail', e); }
+      return false;
+    }
+    function nativeDisconnect() {
+      try {
+        if (Native && typeof Native.disconnect === 'function') { Native.disconnect(); return true; }
+      } catch (e) { console.warn('[VPN] Native disconnect fail', e); }
+      return false;
+    }
+
+    try {
+      keys = JSON.parse(localStorage.getItem('klever_keys')) || [];
+      activeKeyIndex = parseInt(localStorage.getItem('klever_active_key')) || 0;
+      if (activeKeyIndex >= keys.length) activeKeyIndex = 0;
+    } catch(e) { keys = []; activeKeyIndex = 0; }
+
+    const KEY_PROTOCOLS = ['vless://', 'vmess://', 'ss://', 'trojan://', 'hysteria://', 'hysteria2://', 'hy2://', 'tuic://'];
+
+    // ===== ЛОАДЕР =====
+    const loaderSteps = [
+      { percent: 15, subtitle: 'Соединение с сервером' },
+      { percent: 40, subtitle: 'Загрузка данных' },
+      { percent: 70, subtitle: 'Обработка ключей' },
+      { percent: 92, subtitle: 'Почти готово' }
+    ];
+
+    function startLoader() {
+      loadingOverlay.classList.add('show');
+      setLoaderProgress(0, 'Подключение к серверу');
+      [step1, step2, step3, step4].forEach(s => s.classList.remove('active', 'done'));
+      step1.classList.add('active');
+
+      let idx = 0;
+      clearInterval(loaderInterval);
+      loaderInterval = setInterval(() => {
+        if (idx < loaderSteps.length) {
+          const step = loaderSteps[idx];
+          setLoaderProgress(step.percent, step.subtitle);
+          [step1, step2, step3, step4].forEach((s, i) => {
+            if (i < idx) { s.classList.remove('active'); s.classList.add('done'); }
+            else if (i === idx) s.classList.add('active');
+          });
+          idx++;
+        }
+      }, 900);
+    }
+
+    function setLoaderProgress(percent, subtitle) {
+      loaderProgress.style.width = percent + '%';
+      loaderPercent.textContent = percent + '%';
+      if (subtitle) {
+        loaderSubtitle.innerHTML = subtitle + '<span class="dots"><span>.</span><span>.</span><span>.</span></span>';
+      }
+    }
+
+    function finishLoader() {
+      clearInterval(loaderInterval);
+      setLoaderProgress(100, 'Готово');
+      [step1, step2, step3, step4].forEach(s => { s.classList.remove('active'); s.classList.add('done'); });
+      setTimeout(() => {
+        loadingOverlay.classList.remove('show');
+      }, 450);
+    }
+
+    function closeLoader() {
+      clearInterval(loaderInterval);
+      loadingOverlay.classList.remove('show');
+    }
+
+    // ===== ЧАСЫ =====
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    function formatTime(seconds) {
+      const h = Math.floor(seconds / 3600);
+      const m = Math.floor((seconds % 3600) / 60);
+      const s = seconds % 60;
+      return `${pad(h)}<span class="colon">:</span>${pad(m)}<span class="colon">:</span>${pad(s)}`;
+    }
+    function updateClock() {
+      if (!neonClock.classList.contains('show')) return;
+      if (isConnected && connectionStartTime) {
+        const elapsed = Math.floor((Date.now() - connectionStartTime) / 1000);
+        clockLabel.textContent = 'В сети';
+        clockTime.innerHTML = formatTime(elapsed);
+      } else {
+        const now = new Date();
+        clockLabel.textContent = 'Время';
+        clockTime.innerHTML = formatTime(now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds());
+      }
+    }
+    function showClock() {
+      if (neonClock.classList.contains('show')) return;
+      neonClock.classList.add('show');
+      localStorage.setItem('klever_clock_shown', '1');
+      updateClock();
+      if (clockInterval) clearInterval(clockInterval);
+      clockInterval = setInterval(updateClock, 1000);
+    }
+    function setClockMode(connected) {
+      if (!neonClock.classList.contains('show')) return;
+      if (connected) {
+        neonClock.classList.add('connected');
+        connectionStartTime = Date.now();
+      } else {
+        neonClock.classList.remove('connected');
+        connectionStartTime = null;
+      }
+      updateClock();
+    }
+    if (localStorage.getItem('klever_clock_shown') === '1') showClock();
+
+    // ===== ТОСТЫ =====
+    function showToast(message, type = 'success', duration = 4000) {
+      const toast = document.createElement('div');
+      toast.className = 'toast ' + type;
+      const icons = { success: '✓', error: '!', info: 'i' };
+      toast.innerHTML = `<span class="icon">${icons[type] || 'i'}</span><span>${message}</span>`;
+      toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.classList.add('hiding');
+        setTimeout(() => toast.remove(), 300);
+      }, duration);
+    }
+
+    // ===== МОДАЛКА =====
+    function showModal(title, text, url) {
+      modalTitle.textContent = title;
+      modalText.innerHTML = text;
+      modalOpenUrl.href = url;
+      modalOverlay.classList.add('show');
+    }
+    modalClose.addEventListener('click', () => modalOverlay.classList.remove('show'));
+    modalOverlay.addEventListener('click', (e) => { if (e.target === modalOverlay) modalOverlay.classList.remove('show'); });
+
+    // Открытие внешних ссылок в APK (Telegram) — через нативный мост
+    document.querySelectorAll('.tg-btn, #modal-open-url').forEach(link => {
+      link.addEventListener('click', (e) => {
+        const href = link.getAttribute('href');
+        if (!href || href === '#') return;
+        if (Native) {
+          e.preventDefault();
+          if (!nativeOpenUrl(href)) window.open(href, '_blank');
+        }
+      });
+    });
+
+    // ===== УТИЛИТЫ =====
+    function isValidKey(str) { return KEY_PROTOCOLS.some(p => str.startsWith(p)); }
+    function b64Utf8(str) {
+      let t = str.replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+      while (t.length % 4) t += '=';
+      const bin = atob(t);
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+    // Название сервера — как в подписке (после # или поле "ps" у vmess)
+    function getKeyName(key) {
+      try {
+        if (key.startsWith('vmess://')) {
+          try {
+            const j = JSON.parse(b64Utf8(key.slice(8).split('#')[0]));
+            if (j.ps && String(j.ps).trim()) return String(j.ps).trim();
+            if (j.add) return j.add + (j.port ? ':' + j.port : '');
+          } catch (e) {}
+        }
+        const hashIdx = key.indexOf('#');
+        if (hashIdx > -1) {
+          const raw = key.substring(hashIdx + 1);
+          let name;
+          try { name = decodeURIComponent(raw); } catch (e) { name = raw; }
+          name = name.trim();
+          if (name) return name;
+        }
+        if (names[key]) return names[key];
+        const match = key.match(/@([^:\/?#]+)(?::(\d+))?/) || key.match(/:\/\/([^:\/?#]+)/);
+        if (match) return match[1] + (match[2] ? ':' + match[2] : '');
+      } catch (e) {}
+      return key.length > 25 ? key.substring(0, 25) + '...' : key;
+    }
+    // Названия подписок (ключ → имя подписки)
+    let groups = {};
+    try { groups = JSON.parse(localStorage.getItem('klever_groups')) || {}; } catch (e) { groups = {}; }
+    let names = {};
+    try { names = JSON.parse(localStorage.getItem('klever_names')) || {}; } catch (e) { names = {}; }
+    function saveNames() { try { localStorage.setItem('klever_names', JSON.stringify(names)); } catch (e) {} }
+    // Есть ли у ключа собственное имя (после # или ps у vmess)
+    function hasOwnName(key) {
+      try {
+        if (key.startsWith('vmess://')) {
+          const j = JSON.parse(b64Utf8(key.slice(8).split('#')[0]));
+          if (j.ps && String(j.ps).trim()) return true;
+        }
+        const i = key.indexOf('#');
+        if (i > -1) {
+          let n = key.substring(i + 1);
+          try { n = decodeURIComponent(n); } catch (e) {}
+          return n.trim().length > 0;
+        }
+      } catch (e) {}
+      return false;
+    }
+    function saveGroups() { try { localStorage.setItem('klever_groups', JSON.stringify(groups)); } catch (e) {} }
+    function decodeBase64Safe(str) {
+      let s = str.replace(/\s/g, '');
+      s = s.replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      return atob(s);
+    }
+    function tryBase64Decode(text) {
+      try {
+        if (!text) return null;
+        const clean = text.replace(/\s/g, '');
+        if (clean.length < 20) return null;
+        if (!/^[A-Za-z0-9+/=_\-]+$/.test(clean)) return null;
+        const decoded = decodeBase64Safe(clean);
+        if (KEY_PROTOCOLS.some(p => decoded.includes(p))) return decoded;
+      } catch(e) {}
+      return null;
+    }
+    function parseSubscriptionResponse(text) {
+      if (!text) return [];
+      let content = text;
+      const b64 = tryBase64Decode(text);
+      if (b64) content = b64;
+      const lines = content.split(/[\r\n]+/).map(l => l.trim()).filter(l => l);
+      return lines.filter(isValidKey);
+    }
+    async function fetchWithTimeout(url, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const resp = await fetch(url, { signal: controller.signal, method: 'GET', headers: { 'Accept': '*/*' } });
+        return resp;
+      } finally { clearTimeout(timeoutId); }
+    }
+    async function fetchSubscription(url) {
+      // В приложении запрос идёт нативно: без CORS и без сторонних прокси
+      if (Native && typeof Native.httpGet === 'function') {
+        const t = Native.httpGet(url);
+        try { window.__subTitle = (typeof Native.lastTitle === 'function') ? (Native.lastTitle() || '') : ''; } catch (e) { window.__subTitle = ''; }
+        if (t && t.trim().length > 10) return t;
+        throw new Error('Не удалось загрузить подписку');
+      }
+      const attempts = [
+        { name: 'Прямой', fn: () => fetchWithTimeout(url) },
+        { name: 'allorigins', fn: () => fetchWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(url)) },
+        { name: 'codetabs', fn: () => fetchWithTimeout('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url)) },
+        { name: 'thingproxy', fn: () => fetchWithTimeout('https://thingproxy.freeboard.io/fetch/' + url) },
+        { name: 'corsproxy.io', fn: () => fetchWithTimeout('https://corsproxy.io/?url=' + encodeURIComponent(url)) },
+        { name: 'cors.eu.org', fn: () => fetchWithTimeout('https://cors.eu.org/' + url) }
+      ];
+      for (const attempt of attempts) {
+        try {
+          console.log(`[VPN] Попытка: ${attempt.name}`);
+          const resp = await attempt.fn();
+          if (resp && resp.ok) {
+            const text = await resp.text();
+            if (text && text.trim().length > 10) return text;
+          }
+        } catch(e) { console.warn(`[VPN] ${attempt.name} fail:`, e.message); }
+      }
+      throw new Error('Все CORS-прокси не ответили.');
+    }
+
+    // ===== ОТРИСОВКА =====
+    function renderKeys() {
+      keyList.innerHTML = '';
+      updateCurrentKey();
+      if (keys.length === 0) {
+        keyList.innerHTML = '<li class="empty">Пока пусто. Вставьте ключ или ссылку на подписку выше.</li>';
+        return;
+      }
+      keys.forEach((key, index) => {
+        const li = document.createElement('li');
+        if (index === activeKeyIndex) li.classList.add('active-key');
+        li.onclick = () => selectKey(index);
+
+        const radio = document.createElement('span');
+        radio.className = 'key-radio';
+
+        const info = document.createElement('div');
+        info.className = 'key-info';
+        const name = document.createElement('span');
+        name.className = 'key-name';
+        name.textContent = getKeyName(key);
+        info.appendChild(name);
+        if (groups[key]) {
+          const grp = document.createElement('span');
+          grp.className = 'key-group';
+          grp.textContent = groups[key];
+          info.appendChild(grp);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'key-actions';
+        const del = document.createElement('button');
+        del.className = 'delete';
+        del.title = 'Удалить';
+        del.textContent = '✕';
+        del.onclick = (e) => { e.stopPropagation(); deleteKey(index); };
+        actions.appendChild(del);
+
+        li.appendChild(radio);
+        li.appendChild(info);
+        li.appendChild(actions);
+        keyList.appendChild(li);
+      });
+    }
+    function updateCurrentKey() {
+      const el = document.getElementById('currentKey');
+      if (!el) return;
+      if (keys.length === 0) { el.textContent = ''; return; }
+      el.innerHTML = '';
+      el.appendChild(document.createTextNode('Сервер: '));
+      const b = document.createElement('b');
+      b.textContent = getKeyName(keys[activeKeyIndex] || keys[0]);
+      el.appendChild(b);
+    }
+
+    // ===== ДОБАВЛЕНИЕ =====
+    async function handleAdd() {
+      const rawInput = keyInput.value.trim();
+      if (!rawInput) { showToast('Введите ключ или ссылку на подписку', 'info'); return; }
+
+      let input = rawInput;
+      if (!isValidKey(input) && !input.startsWith('http://') && !input.startsWith('https://') && /^[\w.-]+\.[a-z]{2,}\/?/i.test(input)) {
+        input = 'https://' + input;
+      }
+
+      // URL подписка
+      if (input.startsWith('http://') || input.startsWith('https://')) {
+        addKeyBtn.disabled = true;
+        addKeyBtn.innerHTML = '<div class="btn-spinner"></div>';
+
+        startLoader();
+
+        try {
+          window.__subTitle = '';
+          const responseText = await fetchSubscription(input);
+          setLoaderProgress(85, 'Разбор ключей');
+          const newKeys = parseSubscriptionResponse(responseText);
+          if (newKeys.length === 0) {
+            closeLoader();
+            showModal('В подписке нет ключей', 'Сервер ответил, но в ответе не найдено VLESS/VMess ключей.', input);
+            return;
+          }
+          let added = 0, duplicates = 0;
+          let groupName = window.__subTitle || '';
+          if (!groupName) { try { groupName = new URL(input).hostname; } catch (e) {} }
+          let seq = 0;
+          newKeys.forEach(k => {
+            if (!keys.includes(k)) { keys.push(k); added++; } else duplicates++;
+            if (groupName) groups[k] = groupName;
+            if (groupName && !hasOwnName(k) && !names[k]) names[k] = groupName + ' ' + (++seq);
+          });
+          saveGroups(); saveNames();
+          if (added > 0) {
+            localStorage.setItem('klever_keys', JSON.stringify(keys));
+            if (keys.length === added) { activeKeyIndex = 0; localStorage.setItem('klever_active_key', 0); }
+            renderKeys();
+            finishLoader();
+            setTimeout(() => {
+              showToast(`Добавлено ключей: ${added}${duplicates ? ` (дубликатов: ${duplicates})` : ''}`, 'success', 5000);
+            }, 500);
+            showClock();
+          } else {
+            finishLoader();
+            setTimeout(() => showToast(`Все ${duplicates} ключей уже добавлены ранее`, 'info'), 500);
+          }
+          keyInput.value = '';
+        } catch (err) {
+          console.error('[VPN] Ошибка:', err);
+          closeLoader();
+          showModal('Не удалось загрузить подписку', 'Автоматическая загрузка не удалась.<br><br><b>Решение:</b><br>1. Нажмите «Открыть URL»<br>2. Скопируйте текст<br>3. Вставьте в поле и нажмите +', input);
+        } finally {
+          addKeyBtn.innerHTML = '<span class="plus">+</span>';
+          addKeyBtn.disabled = false;
+        }
+        return;
+      }
+
+      // Base64
+      if (!isValidKey(input)) {
+        const b64 = tryBase64Decode(input);
+        if (b64) {
+          const newKeys = b64.split(/[\r\n]+/).map(l => l.trim()).filter(isValidKey);
+          if (newKeys.length > 0) {
+            let added = 0;
+            newKeys.forEach(k => { if (!keys.includes(k)) { keys.push(k); added++; } });
+            localStorage.setItem('klever_keys', JSON.stringify(keys));
+            renderKeys();
+            keyInput.value = '';
+            showToast(`Из Base64 добавлено: ${added}`, 'success');
+            showClock();
+            return;
+          }
+        }
+      }
+
+      // Обычный ключ
+      if (isValidKey(input)) {
+        if (keys.includes(input)) { showToast('Этот ключ уже в списке', 'info'); return; }
+        keys.push(input);
+        localStorage.setItem('klever_keys', JSON.stringify(keys));
+        keyInput.value = '';
+        if (keys.length === 1) { activeKeyIndex = 0; localStorage.setItem('klever_active_key', 0); }
+        renderKeys();
+        showToast('Ключ добавлен', 'success');
+        showClock();
+        return;
+      }
+
+      showToast('Неизвестный формат. Поддерживается: vless://, vmess://, ss://, https:// (подписка), Base64', 'error', 6000);
+    }
+
+    addKeyBtn.addEventListener('click', handleAdd);
+    keyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } });
+
+    // ===== ВЫБОР / УДАЛЕНИЕ =====
+    window.selectKey = (index) => {
+      if (index === activeKeyIndex) return;
+      activeKeyIndex = index;
+      localStorage.setItem('klever_active_key', index);
+      renderKeys();
+      showToast('Выбран: ' + getKeyName(keys[index]), 'success', 2000);
+      if (isConnected) { toggleConnection(); setTimeout(toggleConnection, 800); }
+    };
+    window.deleteKey = (index) => {
+      const removed = keys[index];
+      keys.splice(index, 1);
+      delete groups[removed]; saveGroups(); delete names[removed]; saveNames();
+      if (index < activeKeyIndex) activeKeyIndex--;
+      if (activeKeyIndex >= keys.length) activeKeyIndex = Math.max(0, keys.length - 1);
+      localStorage.setItem('klever_keys', JSON.stringify(keys));
+      localStorage.setItem('klever_active_key', activeKeyIndex);
+      renderKeys();
+      if (keys.length === 0 && isConnected) toggleConnection();
+      showToast('Ключ удалён', 'info', 2000);
+    };
+
+    // ===== ПОДКЛЮЧЕНИЕ =====
+    function toggleConnection() {
+      if (keys.length === 0) { showToast('Сначала добавьте ключ или подписку', 'error'); return; }
+
+      const activeKey = keys[activeKeyIndex];
+      isConnected = !isConnected;
+
+      if (isConnected) {
+        powerBtnWrapper.classList.add('active');
+        powerBtn.querySelector('span').textContent = 'Остановить';
+        statusText.textContent = 'Подключено';
+        statusText.classList.add('connected');
+        setClockMode(true);
+
+        // 1) Пытаемся подключить через нативный мост (APK)
+        if (nativeConnect(activeKey)) {
+          showToast('Подключение через VPN-модуль...', 'info', 2000);
+          return;
+        }
+
+        // 2) Если моста нет — предлагаем импорт в V2RayTun
+        setTimeout(() => {
+          const importUrl = `v2raytun://import/${encodeURIComponent(activeKey)}`;
+          if (Native && nativeOpenUrl(importUrl)) {
+            // APK: открываем через Intent
+            return;
+          }
+          // Web: через window.open
+          if (confirm('Веб-версия не может создать туннель напрямую.\n\nОткрыть этот ключ в приложении V2RayTun для реального подключения?')) {
+            window.location.href = importUrl;
+          }
+        }, 100);
+      } else {
+        powerBtnWrapper.classList.remove('active');
+        powerBtn.querySelector('span').textContent = 'Подключить';
+        statusText.textContent = 'Не подключено';
+        statusText.classList.remove('connected');
+        setClockMode(false);
+        nativeDisconnect();
+      }
+    }
+    // ===== АВТО-ВЫБОР БЫСТРОГО СЕРВЕРА =====
+    const autoToggle = document.getElementById('autoToggle');
+    let autoMode = localStorage.getItem('klever_auto') === '1';
+    autoToggle.checked = autoMode;
+    autoToggle.addEventListener('change', () => {
+      autoMode = autoToggle.checked;
+      localStorage.setItem('klever_auto', autoMode ? '1' : '0');
+      showToast(autoMode ? 'Авто: при подключении выберу самый быстрый сервер' : 'Авто выключено', 'info', 2500);
+    });
+    function getHostPort(key) {
+      try {
+        if (key.startsWith('vmess://')) {
+          const j = JSON.parse(b64Utf8(key.slice(8).split('#')[0]));
+          if (j.add) return { host: String(j.add), port: parseInt(j.port) || 443 };
+        }
+        const m = key.match(/@(?:\[([^\]]+)\]|([^:\/?#]+))(?::(\d+))?/) || key.match(/:\/\/(?:\[([^\]]+)\]|([^:\/?#]+))(?::(\d+))?/);
+        if (m) return { host: m[1] || m[2], port: parseInt(m[3]) || 443 };
+      } catch (e) {}
+      return null;
+    }
+    async function measureKey(key, timeoutMs = 3000) {
+      const hp = getHostPort(key);
+      if (!hp) return Infinity;
+      const host = hp.host.includes(':') ? '[' + hp.host + ']' : hp.host;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      const t0 = performance.now();
+      try {
+        await fetch(`https://${host}:${hp.port}/`, { mode: 'no-cors', cache: 'no-store', signal: controller.signal });
+      } catch (e) {
+        if (controller.signal.aborted) return Infinity;
+      } finally { clearTimeout(timer); }
+      return performance.now() - t0;
+    }
+    async function pickFastest() {
+      const results = new Array(keys.length).fill(Infinity);
+      let next = 0;
+      const worker = async () => { while (next < keys.length) { const i = next++; results[i] = await measureKey(keys[i]); } };
+      await Promise.all(Array.from({ length: Math.min(8, keys.length) }, worker));
+      let best = -1;
+      results.forEach((ms, i) => { if (ms >= 8 && ms < Infinity && (best === -1 || ms < results[best])) best = i; });
+      return best === -1 ? null : { index: best, ms: Math.round(results[best]) };
+    }
+    let autoBusy = false;
+    async function onPowerClick() {
+      if (autoBusy) return;
+      if (!isConnected && autoMode && keys.length > 1) {
+        autoBusy = true;
+        powerBtn.disabled = true;
+        statusText.textContent = 'Ищем быстрый сервер…';
+        try {
+          const best = await pickFastest();
+          if (best) {
+            activeKeyIndex = best.index;
+            localStorage.setItem('klever_active_key', activeKeyIndex);
+            renderKeys();
+            showToast('Самый быстрый: ' + getKeyName(keys[best.index]) + ' (~' + best.ms + ' мс)', 'success', 3500);
+          } else {
+            showToast('Не удалось замерить скорость, беру выбранный сервер', 'info', 3500);
+          }
+        } finally {
+          powerBtn.disabled = false;
+          autoBusy = false;
+          statusText.textContent = 'Не подключено';
+        }
+      }
+      toggleConnection();
+    }
+    powerBtn.addEventListener('click', onPowerClick);
+
+    // Статус от нативного VPN-сервиса (ошибка запуска / отключение системой)
+    window.onVpnState = (state, msg) => {
+      if ((state === 'error' || state === 'disconnected') && isConnected) {
+        toggleConnection();
+        if (msg) showToast(msg, 'error', 6000);
+      }
+    };
+
+    renderKeys();
+  });
+</script>
+</body>
+</html>
